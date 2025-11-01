@@ -3,23 +3,16 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/mobile_navigation"
-    app:startDestination="@+id/nav_home">
+    app:startDestination="@+id/nav_control">
 
     <fragment
-        android:id="@+id/nav_home"
-        android:name="com.aa.arduinocarcontrol.ui.home.HomeFragment"
-        android:label="@string/menu_home"
-        tools:layout="@layout/fragment_home" />
-
+        android:id="@+id/nav_control"
+        android:name="com.aa.arduinocarcontrol.ui.control.ControlFragment"
+        android:label="@string/menu_control"
+        tools:layout="@layout/fragment_control" />
     <fragment
-        android:id="@+id/nav_gallery"
-        android:name="com.aa.arduinocarcontrol.ui.gallery.GalleryFragment"
-        android:label="@string/menu_gallery"
-        tools:layout="@layout/fragment_gallery" />
-
-    <fragment
-        android:id="@+id/nav_slideshow"
-        android:name="com.aa.arduinocarcontrol.ui.slideshow.SlideshowFragment"
-        android:label="@string/menu_slideshow"
-        tools:layout="@layout/fragment_slideshow" />
+        android:id="@+id/nav_configuracion"
+        android:name="com.aa.arduinocarcontrol.ui.configuracion.ConfiguracionFragment"
+        android:label="@string/menu_configuracion"
+        tools:layout="@layout/fragment_configuracion" />    
 </navigation>

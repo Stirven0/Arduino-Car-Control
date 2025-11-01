@@ -11,7 +11,7 @@ android {
     
     defaultConfig {
         applicationId = "com.aa.arduinocarcontrol"
-        minSdk = 21
+        minSdk = 29
         targetSdk = 35
         versionCode = 1
         versionName = "1.0"
@@ -42,8 +42,9 @@ android {
 }
 
 dependencies {
-
-
+    implementation("com.github.Stirven0:Crash-Handler:v0.0.3")
+    implementation("com.github.Stirven0:Game-Controls:0.0.3")
+    
     implementation("androidx.navigation:navigation-ui:2.5.3")
     implementation("androidx.constraintlayout:constraintlayout:2.2.1")
     implementation("androidx.lifecycle:lifecycle-livedata:2.5.1")
