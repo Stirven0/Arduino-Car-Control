@@ -6,6 +6,14 @@
     android:layout_height="match_parent"
     tools:context=".ui.home.ControlFragment">
 
+    <com.aa.game_controls.Joystick
+         android:layout_height="200dp"
+         android:layout_width="200dp"
+         android:layout_margin="20dp"
+         android:layout_alignParentBottom="true"
+         android:layout_alignParentStart="true"
+         android:id="@+id/Rjoystick" />
+    
     <TextView
         android:id="@+id/text_home"
         android:layout_width="match_parent"
