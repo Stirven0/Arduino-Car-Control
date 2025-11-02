@@ -43,7 +43,8 @@ android {
 
 dependencies {
     implementation("com.github.Stirven0:Crash-Handler:v0.0.3")
-    implementation("com.github.Stirven0:Game-Controls:0.0.3")
+    //implementation("com.github.Stirven0:Game-Controls:0.0.3")
+    implementation(files("libs/game-controls-0.0.4.aar"))
     
     implementation("androidx.navigation:navigation-ui:2.5.3")
     implementation("androidx.constraintlayout:constraintlayout:2.2.1")
