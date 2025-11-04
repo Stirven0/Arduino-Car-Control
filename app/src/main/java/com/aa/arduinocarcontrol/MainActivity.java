@@ -4,6 +4,8 @@ import android.os.Bundle;
 import android.view.View;
 import android.view.Menu;
 
+import androidx.annotation.NonNull;
+import androidx.lifecycle.ViewModelProvider;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.navigation.NavigationView;
 
@@ -20,6 +22,8 @@ public class MainActivity extends AppCompatActivity {
 
     private AppBarConfiguration mAppBarConfiguration;
     private ActivityMainBinding binding;
+    private DrawerLayout drawer;
+    private DrawerViewModel drawerViewModel;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -30,8 +34,9 @@ public class MainActivity extends AppCompatActivity {
 
         setSupportActionBar(binding.appBarMain.toolbar);
         
-        DrawerLayout drawer = binding.drawerLayout;
+        drawer = binding.drawerLayout;
         NavigationView navigationView = binding.navView;
+        drawerViewModel = new ViewModelProvider(this).get(DrawerViewModel.class);
         
         // Passing each menu ID as a set of Ids because each
         // menu should be considered as top level destinations.
@@ -43,6 +48,35 @@ public class MainActivity extends AppCompatActivity {
         NavController navController = Navigation.findNavController(this, R.id.nav_host_fragment_content_main);
         NavigationUI.setupActionBarWithNavController(this, navController, mAppBarConfiguration);
         NavigationUI.setupWithNavController(navigationView, navController);
+        
+        setupDrawerListener();
+    }
+    
+    private void setupDrawerListener() {
+        drawer.addDrawerListener(new DrawerLayout.DrawerListener() {
+            @Override
+            public void onDrawerSlide(@NonNull View drawerView, float slideOffset) {
+                // Notificar el desplazamiento del drawer
+                drawerViewModel.setDrawerSlideOffset(slideOffset);
+            }
+
+            @Override
+            public void onDrawerOpened(@NonNull View drawerView) {
+                // Notificar que el drawer se abrió
+                drawerViewModel.setDrawerOpen(true);
+            }
+
+            @Override
+            public void onDrawerClosed(@NonNull View drawerView) {
+                // Notificar que el drawer se cerró
+                drawerViewModel.setDrawerOpen(false);
+            }
+
+            @Override
+            public void onDrawerStateChanged(int newState) {
+                // No necesitamos manejar cambios de estado
+            }
+        });
     }
 
     @Override
