@@ -1,143 +1,203 @@
 package com.aa.arduinocarcontrol.ui.configuracion;
 
-import android.content.ClipData;
-import android.content.ClipboardManager;
-import android.content.Context;
+import android.Manifest;
+import android.bluetooth.BluetoothDevice;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
-import android.widget.Button;
-import android.widget.EditText;
-import android.widget.ListView;
-import android.widget.TextView;
 import android.widget.Toast;
+
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
-import com.aa.arduinocarcontrol.R;  // Tu paquete específico
+import androidx.lifecycle.ViewModelProvider;
+
+import com.aa.arduinocarcontrol.BluetoothViewModel;
+import com.aa.arduinocarcontrol.CameraStreamingViewModel;
+import com.aa.arduinocarcontrol.JoystickTcpViewModel;
+import com.aa.arduinocarcontrol.MainActivity;
+import com.aa.arduinocarcontrol.R;
+import com.aa.arduinocarcontrol.bluetooth.BluetoothConnectionService;
+import com.aa.arduinocarcontrol.bluetooth.BluetoothManager;
 import com.aa.arduinocarcontrol.databinding.FragmetConfiguracionBinding;
-public class ConfiguracionFragment extends Fragment {
+import com.aa.arduinocarcontrol.streaming.StreamClient;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class ConfiguracionFragment extends Fragment implements BluetoothConnectionService.ConnectionListener {
+
+    private FragmetConfiguracionBinding binding;
+    private BluetoothManager btManager;
+    private BluetoothViewModel btVM;
+    private CameraStreamingViewModel cameraVM;
+    private JoystickTcpViewModel joystickVM;
+    private StreamClient streamClient = new StreamClient();
+    private boolean isReceiving = false;
+
+    @Override
+    public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
+        binding = FragmetConfiguracionBinding.inflate(inflater, container, false);
+        return binding.getRoot();
+    }
+
+    @Override
+    public void onViewCreated(@NonNull View view, Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+        MainActivity act = (MainActivity) requireActivity();
+        btVM = act.provideBluetoothVM();
+        cameraVM = act.provideCameraVM();
+        btManager = new BluetoothManager(requireContext());
+        joystickVM = act.provideJoystickVM();   // <-- nuevo
+
+
+        binding.bluetoothSwitch.setOnCheckedChangeListener((b, checked) -> {
+            if (checked) btManager.enableBluetooth(); else btManager.disableBluetooth();
+        });
+        binding.bluetoothDevicesLabel.setOnClickListener(v -> showPairedDevices());
+        binding.cameraSwitch.setOnCheckedChangeListener((b, checked) -> {
+    if (checked) {
+        cameraVM.start(8080);          // MJPEG
+        joystickVM.start();            // TCP 8081
+        updateNetworkInfo();           // muestra IPs
+    } else {
+        cameraVM.stop();
+        joystickVM.stop();
+        binding.cameraIpsLabel.setText("Ver IPs del servidor →");
+    }
+
+        });
+        binding.connectButton.setOnClickListener(v -> toggleStreamClient());
+
+        btVM.getService().observe(getViewLifecycleOwner(), service -> {
+            if (service != null) service.setConnectionListener(this);
+        });
+        cameraVM.isStreaming().observe(getViewLifecycleOwner(), on -> binding.cameraSwitch.setChecked(on));
+    }
+
+    private void showPairedDevices() {
+        List<BluetoothDevice> devs = btManager.getPairedDevices();
+        if (devs.isEmpty()) {
+            Toast.makeText(requireContext(), "No hay dispositivos emparejados", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        List<String> names = new ArrayList<>();
+        for (BluetoothDevice d : devs) names.add(btManager.getDeviceDisplayName(d) + "\n" + d.getAddress());
+        new AlertDialog.Builder(requireContext())
+                .setTitle("Emparejados")
+                .setAdapter(new ArrayAdapter<>(requireContext(), android.R.layout.simple_list_item_1, names),
+                        (d, w) -> btVM.getService().getValue().connectToDevice(devs.get(w)))
+                .setNegativeButton("Cerrar", null)
+                .show();
+    }
+
+    private void toggleStreamClient() {
+        String ip = binding.ipEdittext.getText().toString().trim();
+        if (!ip.matches("^([01]?\\d\\d?|2[0-4]\\d|25[0-5])\\.([01]?\\d\\d?|2[0-4]\\d|25[0-5])\\.([01]?\\d\\d?|2[0-4]\\d|25[0-5])\\.([01]?\\d\\d?|2[0-4]\\d|25[0-5])$")) {
+            Toast.makeText(requireContext(), "IP inválida", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (!isReceiving) {
+            isReceiving = true;
+            streamClient.setStreamListener(new StreamClient.StreamListener() {
+                @Override public void onFrameReceived(android.graphics.Bitmap frame) { /* ignora */ }
+                @Override public void onConnectionEstablished() {
+                    if (!isAdded()) return;
+                    requireActivity().runOnUiThread(() -> {
+                        binding.connectButton.setText("Desconectar");
+                        Toast.makeText(requireContext(), "Stream conectado", Toast.LENGTH_SHORT).show();
+                    });
+                }
+                @Override public void onConnectionLost() {
+                    if (!isAdded()) return;
+                    requireActivity().runOnUiThread(() -> {
+                        binding.connectButton.setText("Conectar");
+                        Toast.makeText(requireContext(), "Stream perdido", Toast.LENGTH_SHORT).show();
+                    });
+                }
+                @Override public void onError(String e) {
+                    if (!isAdded()) return;
+                    requireActivity().runOnUiThread(() -> Toast.makeText(requireContext(), e, Toast.LENGTH_SHORT).show());
+                }
+            });
+            streamClient.startReceiving("http://" + ip + ":8080");
+            binding.connectButton.setText("Desconectar");
+        } else {
+            streamClient.stopReceiving();
+            isReceiving = false;
+            binding.connectButton.setText("Conectar");
+        }
+    }
+
+    /* ----------  Bluetooth callbacks  ---------- */
+    @Override public void onConnectionSuccess(BluetoothDevice d) {
+        if (!isAdded()) return;
+        requireActivity().runOnUiThread(() -> Toast.makeText(requireContext(), "BT conectado", Toast.LENGTH_SHORT).show());
+    }
+    @Override public void onConnectionFailed(BluetoothDevice d, String e) {
+        if (!isAdded()) return;
+        requireActivity().runOnUiThread(() -> Toast.makeText(requireContext(), "BT error: " + e, Toast.LENGTH_SHORT).show());
+    }
+    @Override public void onConnectionLost() {
+        if (!isAdded()) return;
+        requireActivity().runOnUiThread(() -> Toast.makeText(requireContext(), "BT perdido", Toast.LENGTH_SHORT).show());
+    }
     
-    private FragmetConfiguracionBinding bindig;
-    private TextView cameraIpsLabel;
-    private TextView bluetoothDevicesLabel;
-    private EditText ipEditText;
-    private Button connectButton;
-
-    @Override
-    public void onDestroy() {
-        super.onDestroy();
-        bindig = null;
-    }
-
-    @Override
-    public View onCreateView(LayoutInflater inflater, ViewGroup container,
-                             Bundle savedInstanceState) {
-
-        bindig = FragmetConfiguracionBinding.inflate(inflater, container, false);
-        View root = bindig.getRoot();
-        initViews(root);
-        setupClickListeners();
-        return root;
-    }
-
-    private void initViews(View view) {
-        cameraIpsLabel = bindig.cameraIpsLabel;
-        bluetoothDevicesLabel = bindig.bluetoothDevicesLabel;
-        ipEditText = bindig.ipEdittext;
-        connectButton = bindig.connectButton;
-    }
-
-    private void setupClickListeners() {
-        // Diálogo para lista de IPs
-        cameraIpsLabel.setOnClickListener(v -> showIpsDialog());
-
-        // Diálogo para lista de Bluetooth
-        bluetoothDevicesLabel.setOnClickListener(v -> showBluetoothDialog());
-
-        // Botón de conexión manual
-        connectButton.setOnClickListener(v -> {
-            String ipAddress = ipEditText.getText().toString();
-            if (isValidIpAddress(ipAddress)) {
-                connectToIp(ipAddress);
-            } else {
-                Toast.makeText(getContext(), "Dirección IP inválida", Toast.LENGTH_SHORT).show();
+    @Override public void onDataReceived(String data) { /* log si quieres */ }
+    
+    private List<String> getNetworkIps() {
+    List<String> list = new ArrayList<>();
+    int camPort = 8080;
+    int joyPort = 8081;
+    try {
+        list.add("🌐 Localhost: 127.0.0.1:" + camPort + " (cámara)");
+        list.add("🌐 Localhost: 127.0.0.1:" + joyPort + " (joystick)");
+        for (java.util.Enumeration<java.net.NetworkInterface> nifs =
+             java.net.NetworkInterface.getNetworkInterfaces(); nifs.hasMoreElements(); ) {
+            java.net.NetworkInterface nif = nifs.nextElement();
+            if (!nif.isUp() || nif.isLoopback()) continue;
+            for (java.util.Enumeration<java.net.InetAddress> addrs = nif.getInetAddresses(); addrs.hasMoreElements(); ) {
+                java.net.InetAddress addr = addrs.nextElement();
+                if (!(addr instanceof java.net.Inet4Address)) continue;
+                String ip = addr.getHostAddress();
+                String name = nif.getDisplayName().toLowerCase();
+                String type;
+                if (name.contains("wlan") || name.contains("wifi")) {
+                    type = "📶 WiFi";
+                } else if (name.contains("ap") || name.contains("ap0")) {
+                    type = "📡 Punto de Acceso (AP)";
+                } else if (name.contains("eth")) {
+                    type = "🔌 Ethernet";
+                } else if (ip.startsWith("192.168.") || ip.startsWith("10.") || ip.startsWith("172.")) {
+                    type = "🏠 Red Local";
+                } else {
+                    type = "🌍 Internet";
+                }
+                list.add(type + "  " + ip + ":" + camPort + " (cámara)");
+                list.add(type + "  " + ip + ":" + joyPort + " (joystick)");
             }
-        });
+        }
+    } catch (Exception e) {
+        list.add("❌ Error obteniendo IPs");
     }
+    return list;
+}
+    
+    private void updateNetworkInfo() {
+    List<String> ips = getNetworkIps();
+    if (ips.isEmpty()) ips.add("No se detectaron interfaces de red");
+    new AlertDialog.Builder(requireContext())
+            .setTitle("Servidores activos")
+            .setAdapter(new ArrayAdapter<>(requireContext(),
+                    android.R.layout.simple_list_item_1, ips), null)
+            .setPositiveButton("Cerrar", null)
+            .show();
+}
 
-    private void showIpsDialog() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(getContext());
-        View dialogView = getLayoutInflater().inflate(R.layout.dialog_ips_list, null);
-        builder.setView(dialogView);
 
-        ListView ipsListView = dialogView.findViewById(R.id.ips_listview);
-        
-        // Datos de ejemplo - reemplaza con tus datos reales
-        String[] ipsArray = {"192.168.1.100", "192.168.1.101", "192.168.1.102"};
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(getContext(), 
-            android.R.layout.simple_list_item_1, ipsArray);
-        ipsListView.setAdapter(adapter);
-
-        AlertDialog dialog = builder.create();
-        
-        ipsListView.setOnItemClickListener((parent, view, position, id) -> {
-            String selectedIp = ipsArray[position];
-            copyToClipboard(selectedIp);
-            Toast.makeText(getContext(), "IP copiada: " + selectedIp, Toast.LENGTH_SHORT).show();
-            dialog.dismiss();
-        });
-
-        dialog.show();
-    }
-
-    private void showBluetoothDialog() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(getContext());
-        View dialogView = getLayoutInflater().inflate(R.layout.dialog_bluetooth_list, null);
-        builder.setView(dialogView);
-
-        ListView bluetoothListView = dialogView.findViewById(R.id.bluetooth_listview);
-        
-        // Datos de ejemplo - reemplaza con tus datos reales
-        String[] devicesArray = {
-            "Dispositivo A - 00:11:22:33:44:55",
-            "Dispositivo B - AA:BB:CC:DD:EE:FF",
-            "Dispositivo C - 11:22:33:44:55:66"
-        };
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(getContext(), 
-            android.R.layout.simple_list_item_1, devicesArray);
-        bluetoothListView.setAdapter(adapter);
-
-        AlertDialog dialog = builder.create();
-        
-        bluetoothListView.setOnItemClickListener((parent, view, position, id) -> {
-            String selectedDevice = devicesArray[position];
-            copyToClipboard(selectedDevice);
-            Toast.makeText(getContext(), "Dispositivo copiado", Toast.LENGTH_SHORT).show();
-            dialog.dismiss();
-        });
-
-        dialog.show();
-    }
-
-    private void copyToClipboard(String text) {
-        ClipboardManager clipboard = (ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
-        ClipData clip = ClipData.newPlainText("Copied text", text);
-        clipboard.setPrimaryClip(clip);
-    }
-
-    private boolean isValidIpAddress(String ip) {
-        String ipPattern = "^([01]?\\d\\d?|2[0-4]\\d|25[0-5])\\." +
-                          "([01]?\\d\\d?|2[0-4]\\d|25[0-5])\\." +
-                          "([01]?\\d\\d?|2[0-4]\\d|25[0-5])\\." +
-                          "([01]?\\d\\d?|2[0-4]\\d|25[0-5])$";
-        return ip.matches(ipPattern);
-    }
-
-    private void connectToIp(String ipAddress) {
-        // Aquí iría tu lógica para conectar con la IP
-        Toast.makeText(getContext(), "Conectando a: " + ipAddress, Toast.LENGTH_SHORT).show();
-    }
 }

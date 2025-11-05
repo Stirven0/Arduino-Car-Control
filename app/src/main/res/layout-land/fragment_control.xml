@@ -7,28 +7,30 @@
     android:layout_height="match_parent"
     tools:context=".ui.home.ControlFragment">
 
-    <!-- Contenedor para el video/streaming - Más grande en horizontal -->
-    <FrameLayout
-        android:id="@+id/videoContainer"
+    <!-- Vista de cámara local / streaming -->
+    <androidx.camera.view.PreviewView
+        android:id="@+id/camera_preview"
         android:layout_width="0dp"
         android:layout_height="0dp"
         android:background="@android:color/darker_gray"
-        android:elevation="1dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toStartOf="@+id/Rjoystick"
         app:layout_constraintStart_toEndOf="@+id/Ljoystick"
         app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintDimensionRatio="H,16:9">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Contenido de Streaming"
-            android:textColor="@android:color/white"
-            android:textSize="18sp"
-            android:layout_gravity="center" />
-    </FrameLayout>
-
+        app:layout_constraintDimensionRatio="H,16:9" />
+    <!-- Estado de cámara (opcional) -->
+    <TextView
+        android:id="@+id/camera_status"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Cámara Local"
+        android:textColor="@android:color/white"
+        android:textSize="14sp"
+        android:background="#80000000"
+        android:padding="8dp"
+        android:visibility="gone"
+        app:layout_constraintTop_toTopOf="@+id/camera_preview"
+        app:layout_constraintStart_toStartOf="@+id/camera_preview" />
     <!-- Joystick izquierdo -->
     <com.aa.game_controls.joystick.Joystick
         android:id="@+id/Ljoystick"

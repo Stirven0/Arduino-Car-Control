@@ -1,95 +1,122 @@
 package com.aa.arduinocarcontrol;
 
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
-import android.view.View;
-import android.view.Menu;
+import android.widget.Toast;
 
-import androidx.annotation.NonNull;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
+import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.lifecycle.ViewModelProvider;
-import com.google.android.material.snackbar.Snackbar;
-import com.google.android.material.navigation.NavigationView;
-
 import androidx.navigation.NavController;
 import androidx.navigation.Navigation;
 import androidx.navigation.ui.AppBarConfiguration;
 import androidx.navigation.ui.NavigationUI;
-import androidx.drawerlayout.widget.DrawerLayout;
-import androidx.appcompat.app.AppCompatActivity;
 
+import com.aa.arduinocarcontrol.bluetooth.BluetoothConnectionService;
+import com.aa.arduinocarcontrol.bluetooth.BluetoothManager;
 import com.aa.arduinocarcontrol.databinding.ActivityMainBinding;
+import com.google.android.material.navigation.NavigationView;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public class MainActivity extends AppCompatActivity {
 
     private AppBarConfiguration mAppBarConfiguration;
     private ActivityMainBinding binding;
-    private DrawerLayout drawer;
-    private DrawerViewModel drawerViewModel;
+
+    /*  ViewModels globales  */
+    private BluetoothViewModel bluetoothVM;
+    private CameraStreamingViewModel cameraVM;
+    private JoystickTcpViewModel joystickVM;
+
+    /*  Bluetooth  */
+    private BluetoothManager bluetoothManager;
+    private BluetoothConnectionService bluetoothService;
+
+    private static final int RC_PERM = 100;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
+        /*  Inicializar ViewModels  */
+        bluetoothVM = new ViewModelProvider(this).get(BluetoothViewModel.class);
+        cameraVM = new ViewModelProvider(this).get(CameraStreamingViewModel.class);
+        joystickVM = new ViewModelProvider(this).get(JoystickTcpViewModel.class);
+        
         binding = ActivityMainBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
-
         setSupportActionBar(binding.appBarMain.toolbar);
-        
-        drawer = binding.drawerLayout;
+
+        /*  NavDrawer  */
+        DrawerLayout drawer = binding.drawerLayout;
         NavigationView navigationView = binding.navView;
-        drawerViewModel = new ViewModelProvider(this).get(DrawerViewModel.class);
-        
-        // Passing each menu ID as a set of Ids because each
-        // menu should be considered as top level destinations.
         mAppBarConfiguration = new AppBarConfiguration.Builder(
                 R.id.nav_control, R.id.nav_configuracion)
                 .setOpenableLayout(drawer)
                 .build();
-        
         NavController navController = Navigation.findNavController(this, R.id.nav_host_fragment_content_main);
         NavigationUI.setupActionBarWithNavController(this, navController, mAppBarConfiguration);
         NavigationUI.setupWithNavController(navigationView, navController);
+
+        /*  Permisos  */
+        checkPermissions();
+
         
-        setupDrawerListener();
-    }
-    
-    private void setupDrawerListener() {
-        drawer.addDrawerListener(new DrawerLayout.DrawerListener() {
-            @Override
-            public void onDrawerSlide(@NonNull View drawerView, float slideOffset) {
-                // Notificar el desplazamiento del drawer
-                drawerViewModel.setDrawerSlideOffset(slideOffset);
-            }
 
-            @Override
-            public void onDrawerOpened(@NonNull View drawerView) {
-                // Notificar que el drawer se abrió
-                drawerViewModel.setDrawerOpen(true);
-            }
+        /*  Bluetooth  */
+        bluetoothManager = new BluetoothManager(this);
+        bluetoothService = new BluetoothConnectionService(bluetoothManager.getBluetoothAdapter());
+        bluetoothVM.setService(bluetoothService);
 
-            @Override
-            public void onDrawerClosed(@NonNull View drawerView) {
-                // Notificar que el drawer se cerró
-                drawerViewModel.setDrawerOpen(false);
-            }
+        /*  Joystick TCP server  */
+        joystickVM.start();
 
-            @Override
-            public void onDrawerStateChanged(int newState) {
-                // No necesitamos manejar cambios de estado
-            }
-        });
-    }
-
-    @Override
-    public boolean onCreateOptionsMenu(Menu menu) {
-        // Inflate the menu; this adds items to the action bar if it is present.
-        getMenuInflater().inflate(R.menu.main, menu);
-        return true;
+        /*  Streaming camera  */
+        // se inicia/desde desde ConfiguracionFragment
     }
 
     @Override
     public boolean onSupportNavigateUp() {
         NavController navController = Navigation.findNavController(this, R.id.nav_host_fragment_content_main);
-        return NavigationUI.navigateUp(navController, mAppBarConfiguration)
-                || super.onSupportNavigateUp();
+        return NavigationUI.navigateUp(navController, mAppBarConfiguration) || super.onSupportNavigateUp();
+    }
+
+    /*  ----  expón ViewModels  ----  */
+    public BluetoothViewModel provideBluetoothVM() { return bluetoothVM; }
+    public CameraStreamingViewModel provideCameraVM() { return cameraVM; }
+    public JoystickTcpViewModel provideJoystickVM() { return joystickVM; }
+
+    /*  ----  limpieza  ----  */
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (bluetoothManager != null) bluetoothManager.cleanup();
+        if (bluetoothService != null) bluetoothService.disconnect();
+        joystickVM.stop();
+    }
+
+    /*  ----  permisos  ----  */
+    private void checkPermissions() {
+        List<String> needed = new ArrayList<>();
+        needed.add(Manifest.permission.CAMERA);
+        needed.add(Manifest.permission.INTERNET);
+        needed.add(Manifest.permission.ACCESS_NETWORK_STATE);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            needed.add(Manifest.permission.BLUETOOTH_CONNECT);
+            needed.add(Manifest.permission.BLUETOOTH_SCAN);
+        } else {
+            needed.add(Manifest.permission.ACCESS_FINE_LOCATION);
+        }
+        List<String> toAsk = new ArrayList<>();
+        for (String p : needed)
+            if (ContextCompat.checkSelfPermission(this, p) != PackageManager.PERMISSION_GRANTED)
+                toAsk.add(p);
+        if (!toAsk.isEmpty())
+            ActivityCompat.requestPermissions(this, toAsk.toArray(new String[0]), RC_PERM);
     }
 }

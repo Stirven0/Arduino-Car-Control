@@ -5,9 +5,35 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    tools:context=".ui.home.ControlFragment">
+    tools:context=".ui.control.ControlFragment">
 
-<!-- Joystick derecho -->
+    <!-- Vista de cámara local / streaming -->
+    <androidx.camera.view.PreviewView
+        android:id="@+id/camera_preview"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:background="@android:color/darker_gray"
+        app:layout_constraintBottom_toTopOf="@+id/Rjoystick"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintDimensionRatio="H,16:9" />
+    
+    <!-- Estado de cámara (opcional) -->
+    <TextView
+        android:id="@+id/camera_status"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Cámara Local"
+        android:textColor="@android:color/white"
+        android:textSize="14sp"
+        android:background="#80000000"
+        android:padding="8dp"
+        android:visibility="gone"
+        app:layout_constraintTop_toTopOf="@+id/camera_preview"
+        app:layout_constraintStart_toStartOf="@+id/camera_preview" />
+
+    <!-- Joysticks -->
     <com.aa.game_controls.joystick.Joystick
         android:id="@+id/Rjoystick"
         android:layout_width="200dp"
@@ -16,9 +42,8 @@
         android:elevation="2dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/videoContainer"/>
+        app:layout_constraintTop_toBottomOf="@+id/camera_preview"/>
         
-    <!-- Joystick izquierdo -->
     <com.aa.game_controls.joystick.Joystick
         android:id="@+id/Ljoystick"
         android:layout_width="200dp"
@@ -27,33 +52,6 @@
         android:elevation="2dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent" 
-        app:layout_constraintTop_toBottomOf="@+id/videoContainer"/>
+        app:layout_constraintTop_toBottomOf="@+id/camera_preview"/>
 
-
-    <!-- Contenedor para el video/streaming -->
-    <FrameLayout
-        android:id="@+id/videoContainer"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:background="@android:color/darker_gray"
-        android:elevation="1dp"
-        app:layout_constraintBottom_toTopOf="@+id/Rjoystick"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintDimensionRatio="H,16:9">
-
-        <!-- Aquí iría tu reproductor de video/streaming -->
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Contenido de Streaming"
-            android:textColor="@android:color/white"
-            android:textSize="18sp"
-            android:layout_gravity="center" />
-
-    </FrameLayout>
-    
-
-    
 </androidx.constraintlayout.widget.ConstraintLayout>
