@@ -42,7 +42,7 @@ android {
 
 dependencies {
     implementation("com.github.Stirven0:crash-handler:0.0.3")
-    implementation("com.github.Stirven0:game-controls:0.0.5"){
+    implementation("com.github.Stirven0:game-controls:0.0.6"){
         isChanging = true
     }
     
