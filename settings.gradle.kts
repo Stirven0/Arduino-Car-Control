@@ -3,7 +3,7 @@ pluginManagement {
     gradlePluginPortal()
     google()
     mavenCentral()
-    mavenLocal()
+    //mavenLocal()
     
   }
 }
@@ -13,8 +13,8 @@ dependencyResolutionManagement {
   repositories {
     google()
     mavenCentral()
-    // maven { url = uri("https://jitpack.io") }
-    mavenLocal()
+    maven { url = uri("https://jitpack.io") }
+    //mavenLocal()
   }
 }
 

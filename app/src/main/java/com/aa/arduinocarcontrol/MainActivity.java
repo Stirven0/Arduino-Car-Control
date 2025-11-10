@@ -33,6 +33,8 @@ public class MainActivity extends AppCompatActivity {
     private BluetoothViewModel bluetoothVM;
     private CameraStreamingViewModel cameraVM;
     private JoystickTcpViewModel joystickVM;
+    private StreamClientViewModel streamClientVM;
+
 
     /*  Bluetooth  */
     private BluetoothManager bluetoothManager;
@@ -47,6 +49,7 @@ public class MainActivity extends AppCompatActivity {
         bluetoothVM = new ViewModelProvider(this).get(BluetoothViewModel.class);
         cameraVM = new ViewModelProvider(this).get(CameraStreamingViewModel.class);
         joystickVM = new ViewModelProvider(this).get(JoystickTcpViewModel.class);
+        streamClientVM = new ViewModelProvider(this).get(StreamClientViewModel.class);
         
         binding = ActivityMainBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
@@ -90,7 +93,8 @@ public class MainActivity extends AppCompatActivity {
     public BluetoothViewModel provideBluetoothVM() { return bluetoothVM; }
     public CameraStreamingViewModel provideCameraVM() { return cameraVM; }
     public JoystickTcpViewModel provideJoystickVM() { return joystickVM; }
-
+    public StreamClientViewModel provideStreamClientVM() {return streamClientVM;}
+    
     /*  ----  limpieza  ----  */
     @Override
     protected void onDestroy() {
@@ -98,6 +102,7 @@ public class MainActivity extends AppCompatActivity {
         if (bluetoothManager != null) bluetoothManager.cleanup();
         if (bluetoothService != null) bluetoothService.disconnect();
         joystickVM.stop();
+        streamClientVM.disconnect();
     }
 
     /*  ----  permisos  ----  */

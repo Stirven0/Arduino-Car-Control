@@ -1,1 +1,9 @@
-<?xml version="1.0" encoding="UTF-8"?><aml/>
+<?xml version="1.0" encoding="UTF-8"?><aml>
+    
+    
+    
+
+
+<file path="/app/src/main/java/com/aa/arduinocarcontrol/MainActivity.java"/>
+<file path="/app/src/main/java/com/aa/arduinocarcontrol/StreamClientViewModel.java"/>
+</aml>

@@ -22,6 +22,7 @@ import com.aa.arduinocarcontrol.CameraStreamingViewModel;
 import com.aa.arduinocarcontrol.JoystickTcpViewModel;
 import com.aa.arduinocarcontrol.MainActivity;
 import com.aa.arduinocarcontrol.R;
+import com.aa.arduinocarcontrol.StreamClientViewModel;
 import com.aa.arduinocarcontrol.bluetooth.BluetoothConnectionService;
 import com.aa.arduinocarcontrol.bluetooth.BluetoothManager;
 import com.aa.arduinocarcontrol.databinding.FragmetConfiguracionBinding;
@@ -37,6 +38,7 @@ public class ConfiguracionFragment extends Fragment implements BluetoothConnecti
     private BluetoothViewModel btVM;
     private CameraStreamingViewModel cameraVM;
     private JoystickTcpViewModel joystickVM;
+    private StreamClientViewModel streamClientVM;
     private StreamClient streamClient = new StreamClient();
     private boolean isReceiving = false;
 
@@ -53,9 +55,12 @@ public class ConfiguracionFragment extends Fragment implements BluetoothConnecti
         btVM = act.provideBluetoothVM();
         cameraVM = act.provideCameraVM();
         btManager = new BluetoothManager(requireContext());
+        streamClientVM = act.provideStreamClientVM();
         joystickVM = act.provideJoystickVM();   // <-- nuevo
 
-
+        streamClientVM.getIsConnected().observe(getViewLifecycleOwner(), isConneted -> {
+            binding.connectButton.setText(isConneted ? "Desconectar": "Conectar");
+        });
         binding.bluetoothSwitch.setOnCheckedChangeListener((b, checked) -> {
             if (checked) btManager.enableBluetooth(); else btManager.disableBluetooth();
         });
@@ -72,7 +77,21 @@ public class ConfiguracionFragment extends Fragment implements BluetoothConnecti
     }
 
         });
-        binding.connectButton.setOnClickListener(v -> toggleStreamClient());
+        binding.connectButton.setOnClickListener(v -> {
+            if(streamClientVM.getIsConnected().getValue() == null || !streamClientVM.getIsConnected().getValue()) {
+            	String ip = binding.ipEdittext.getText().toString().trim();
+                if (ip.matches("^([01]?\\d\\d?|2[0-4]\\d|25[0-5])\\." +
+                        "([01]?\\d\\d?|2[0-4]\\d|25[0-5])\\." +
+                        "([01]?\\d\\d?|2[0-4]\\d|25[0-5])\\." +
+                        "([01]?\\d\\d?|2[0-4]\\d|25[0-5])$")) {
+                    streamClientVM.connect("http://" + ip + ":8080");
+                } else {
+                    Toast.makeText(requireContext(), "IP inválida", Toast.LENGTH_SHORT).show();
+                }
+            } else {
+            	streamClientVM.disconnect();
+            }
+        });
 
         btVM.getService().observe(getViewLifecycleOwner(), service -> {
             if (service != null) service.setConnectionListener(this);
@@ -128,7 +147,7 @@ public class ConfiguracionFragment extends Fragment implements BluetoothConnecti
             streamClient.startReceiving("http://" + ip + ":8080");
             binding.connectButton.setText("Desconectar");
         } else {
-            streamClient.stopReceiving();
+            streamClient.release();
             isReceiving = false;
             binding.connectButton.setText("Conectar");
         }

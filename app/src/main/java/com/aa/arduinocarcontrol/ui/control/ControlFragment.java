@@ -26,6 +26,7 @@ import com.aa.arduinocarcontrol.CameraStreamingViewModel;
 import com.aa.arduinocarcontrol.DrawerViewModel;
 import com.aa.arduinocarcontrol.JoystickTcpViewModel;
 import com.aa.arduinocarcontrol.MainActivity;
+import com.aa.arduinocarcontrol.StreamClientViewModel;
 import com.aa.arduinocarcontrol.databinding.FragmentControlBinding;
 import com.aa.arduinocarcontrol.streaming.StreamClient;
 import com.aa.arduinocarcontrol.ui.configuracion.ConfiguracionFragment;
@@ -38,6 +39,7 @@ public class ControlFragment extends Fragment implements Joystick.JoystickListen
     private JoystickTcpViewModel joyVM;
     private CameraStreamingViewModel cameraVM;
     private BluetoothViewModel btVM;
+    private StreamClientViewModel streamClienteVM;
 
     /*  joysticks valores  */
     private float xLeft = 0f, yLeft = 0f, xRight = 0f, yRight = 0f;
@@ -68,6 +70,7 @@ public class ControlFragment extends Fragment implements Joystick.JoystickListen
         joyVM = act.provideJoystickVM();
         cameraVM = act.provideCameraVM();
         btVM = act.provideBluetoothVM();
+        streamClienteVM = act.provideStreamClientVM();
         binding.Ljoystick.setJoystickListener(this);
         binding.Rjoystick.setJoystickListener(this);
 
@@ -88,7 +91,10 @@ public class ControlFragment extends Fragment implements Joystick.JoystickListen
             binding.Ljoystick.setEnabled(enabled);
             binding.Rjoystick.setEnabled(enabled);
         });
-
+        
+        streamClienteVM.getIsConnected().observe(getViewLifecycleOwner(), isConneted -> {
+            
+        });
         /*  cámara local  */
         startLocalCamera();
 
@@ -132,6 +138,15 @@ public void onJoystickMoved(float xPercent, float yPercent, int id) {
     btVM.send(payload);   // solo 7 bytes ej: "R75,-30"
     joyVM.broadcast(payload);
 }
+
+@Override
+public void onJoystickUp(float xPercent, float yPercent, int id) {
+    if (id == binding.Ljoystick.getId()) {
+        btVM.send("L0,0");
+        joyVM.broadcast("L0,0");
+    }
+}
+
 
     /* ----------  cámara local  ---------- */
     private void startLocalCamera() {

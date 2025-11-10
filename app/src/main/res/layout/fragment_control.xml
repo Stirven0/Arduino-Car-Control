@@ -1,57 +1,54 @@
-<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <androidx.constraintlayout.widget.ConstraintLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    tools:context=".ui.control.ControlFragment">
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	xmlns:tools="http://schemas.android.com/tools"
+	android:layout_width="match_parent"
+	android:layout_height="match_parent"
+	tools:context=".ui.control.ControlFragment">
 
-    <!-- Vista de cámara local / streaming -->
-    <androidx.camera.view.PreviewView
-        android:id="@+id/camera_preview"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:background="@android:color/darker_gray"
-        app:layout_constraintBottom_toTopOf="@+id/Rjoystick"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintDimensionRatio="H,16:9" />
-    
-    <!-- Estado de cámara (opcional) -->
-    <TextView
-        android:id="@+id/camera_status"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="Cámara Local"
-        android:textColor="@android:color/white"
-        android:textSize="14sp"
-        android:background="#80000000"
-        android:padding="8dp"
-        android:visibility="gone"
-        app:layout_constraintTop_toTopOf="@+id/camera_preview"
-        app:layout_constraintStart_toStartOf="@+id/camera_preview" />
+	<androidx.camera.view.PreviewView
+		android:id="@+id/camera_preview"
+		android:layout_width="0dp"
+		android:layout_height="0dp"
+		android:background="@android:color/darker_gray"
+		app:layout_constraintBottom_toTopOf="@+id/Rjoystick"
+		app:layout_constraintEnd_toEndOf="parent"
+		app:layout_constraintStart_toStartOf="parent"
+		app:layout_constraintTop_toTopOf="parent"
+		app:layout_constraintDimensionRatio="H,16:9"/>
 
-    <!-- Joysticks -->
-    <com.aa.game_controls.joystick.Joystick
-        android:id="@+id/Rjoystick"
-        android:layout_width="200dp"
-        android:layout_height="200dp"
-        android:layout_margin="20dp"
-        android:elevation="2dp"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/camera_preview"/>
-        
-    <com.aa.game_controls.joystick.Joystick
-        android:id="@+id/Ljoystick"
-        android:layout_width="200dp"
-        android:layout_height="200dp"
-        android:layout_margin="20dp"
-        android:elevation="2dp"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent" 
-        app:layout_constraintTop_toBottomOf="@+id/camera_preview"/>
+	<TextView
+		android:id="@+id/camera_status"
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		android:text="@{streamClientVM.isConnected ? 'Stream servidor ON' : 'Cámara Local'}"
+		android:textColor="@android:color/white"
+		android:textSize="14sp"
+		android:background="#80000000"
+		android:padding="8dp"
+		android:visibility="gone"
+		app:layout_constraintTop_toTopOf="@+id/camera_preview"
+		app:layout_constraintStart_toStartOf="@+id/camera_preview"/>
+
+	<com.aa.game_controls.joystick.Joystick
+		android:id="@+id/Rjoystick"
+		android:layout_width="200dp"
+		android:layout_height="200dp"
+		android:layout_margin="20dp"
+		android:elevation="2dp"
+		app:layout_constraintBottom_toBottomOf="parent"
+		app:layout_constraintStart_toStartOf="parent"
+		app:layout_constraintTop_toBottomOf="@+id/camera_preview"/>
+
+	<com.aa.game_controls.joystick.Joystick
+		android:id="@+id/Ljoystick"
+		android:layout_width="200dp"
+		android:layout_height="200dp"
+		android:layout_margin="20dp"
+		android:elevation="2dp"
+		app:layout_constraintBottom_toBottomOf="parent"
+		app:layout_constraintEnd_toEndOf="parent"
+		app:layout_constraintTop_toBottomOf="@+id/camera_preview"/>
 
 </androidx.constraintlayout.widget.ConstraintLayout>
