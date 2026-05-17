@@ -62,7 +62,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel:2.6.2")
     
     // Para el servidor HTTP
-    implementation("com.koushikdutta.async:androidasync:3.1.0")
     
     // Para procesamiento de imágenes
     implementation("androidx.media3:media3-common:1.1.1")

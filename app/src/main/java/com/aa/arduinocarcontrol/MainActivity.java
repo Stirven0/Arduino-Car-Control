@@ -19,6 +19,9 @@ import androidx.navigation.ui.NavigationUI;
 import com.aa.arduinocarcontrol.bluetooth.BluetoothConnectionService;
 import com.aa.arduinocarcontrol.bluetooth.BluetoothManager;
 import com.aa.arduinocarcontrol.databinding.ActivityMainBinding;
+import com.aa.arduinocarcontrol.network.AppPrefs;
+import com.aa.arduinocarcontrol.network.CommandBridge;
+import com.aa.arduinocarcontrol.network.TcpClient;
 import com.google.android.material.navigation.NavigationView;
 
 import java.util.ArrayList;
@@ -29,33 +32,34 @@ public class MainActivity extends AppCompatActivity {
     private AppBarConfiguration mAppBarConfiguration;
     private ActivityMainBinding binding;
 
-    /*  ViewModels globales  */
     private BluetoothViewModel bluetoothVM;
     private CameraStreamingViewModel cameraVM;
     private JoystickTcpViewModel joystickVM;
     private StreamClientViewModel streamClientVM;
 
-
-    /*  Bluetooth  */
     private BluetoothManager bluetoothManager;
     private BluetoothConnectionService bluetoothService;
+
+    private AppPrefs appPrefs;
+    private TcpClient tcpClient;
+    private CommandBridge commandBridge;
 
     private static final int RC_PERM = 100;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        /*  Inicializar ViewModels  */
+        appPrefs = new AppPrefs(this);
+
         bluetoothVM = new ViewModelProvider(this).get(BluetoothViewModel.class);
         cameraVM = new ViewModelProvider(this).get(CameraStreamingViewModel.class);
         joystickVM = new ViewModelProvider(this).get(JoystickTcpViewModel.class);
         streamClientVM = new ViewModelProvider(this).get(StreamClientViewModel.class);
-        
+
         binding = ActivityMainBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
         setSupportActionBar(binding.appBarMain.toolbar);
 
-        /*  NavDrawer  */
         DrawerLayout drawer = binding.drawerLayout;
         NavigationView navigationView = binding.navView;
         mAppBarConfiguration = new AppBarConfiguration.Builder(
@@ -66,21 +70,96 @@ public class MainActivity extends AppCompatActivity {
         NavigationUI.setupActionBarWithNavController(this, navController, mAppBarConfiguration);
         NavigationUI.setupWithNavController(navigationView, navController);
 
-        /*  Permisos  */
         checkPermissions();
 
-        
+        if (appPrefs.isReceiverMode()) {
+            initReceiverMode();
+        }
+    }
 
-        /*  Bluetooth  */
+    private void initReceiverMode() {
         bluetoothManager = new BluetoothManager(this);
         bluetoothService = new BluetoothConnectionService(bluetoothManager.getBluetoothAdapter());
         bluetoothVM.setService(bluetoothService);
 
-        /*  Joystick TCP server  */
         joystickVM.start();
 
-        /*  Streaming camera  */
-        // se inicia/desde desde ConfiguracionFragment
+        commandBridge = new CommandBridge(joystickVM.getServer(), bluetoothVM);
+        bluetoothService.setConnectionListener(commandBridge);
+    }
+
+    public void onModeChanged(String mode) {
+        if (AppPrefs.MODE_RECEIVER.equals(mode)) {
+            if (bluetoothManager == null) {
+                bluetoothManager = new BluetoothManager(this);
+            }
+            if (bluetoothService == null) {
+                bluetoothService = new BluetoothConnectionService(bluetoothManager.getBluetoothAdapter());
+                bluetoothVM.setService(bluetoothService);
+            }
+            joystickVM.start();
+
+            if (commandBridge == null) {
+                commandBridge = new CommandBridge(joystickVM.getServer(), bluetoothVM);
+            }
+            bluetoothService.setConnectionListener(commandBridge);
+
+            if (tcpClient != null) {
+                tcpClient.disconnect();
+                tcpClient = null;
+            }
+        } else {
+            joystickVM.stop();
+            commandBridge = null;
+            if (bluetoothService != null) {
+                bluetoothService.disconnect();
+            }
+        }
+    }
+
+    public void connectTcpClient(String ip) {
+        if (tcpClient != null) {
+            tcpClient.disconnect();
+        }
+        tcpClient = new TcpClient(ip, 8081);
+        tcpClient.setListener(new TcpClient.Listener() {
+            @Override
+            public void onConnected() {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "TCP conectado", Toast.LENGTH_SHORT).show());
+            }
+
+            @Override
+            public void onDisconnected() {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "TCP desconectado", Toast.LENGTH_SHORT).show());
+            }
+
+            @Override
+            public void onCommandReceived(String line) {
+            }
+
+            @Override
+            public void onError(String error) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "TCP error: " + error, Toast.LENGTH_SHORT).show());
+            }
+        });
+        tcpClient.connect();
+    }
+
+    public void disconnectTcpClient() {
+        if (tcpClient != null) {
+            tcpClient.disconnect();
+            tcpClient = null;
+        }
+    }
+
+    public void sendTcpCommand(String cmd) {
+        if (tcpClient != null) {
+            tcpClient.send(cmd);
+        }
+    }
+
+    public TcpClient getTcpClient() {
+        return tcpClient;
     }
 
     @Override
@@ -89,13 +168,11 @@ public class MainActivity extends AppCompatActivity {
         return NavigationUI.navigateUp(navController, mAppBarConfiguration) || super.onSupportNavigateUp();
     }
 
-    /*  ----  expón ViewModels  ----  */
     public BluetoothViewModel provideBluetoothVM() { return bluetoothVM; }
     public CameraStreamingViewModel provideCameraVM() { return cameraVM; }
     public JoystickTcpViewModel provideJoystickVM() { return joystickVM; }
-    public StreamClientViewModel provideStreamClientVM() {return streamClientVM;}
-    
-    /*  ----  limpieza  ----  */
+    public StreamClientViewModel provideStreamClientVM() { return streamClientVM; }
+
     @Override
     protected void onDestroy() {
         super.onDestroy();
@@ -103,9 +180,9 @@ public class MainActivity extends AppCompatActivity {
         if (bluetoothService != null) bluetoothService.disconnect();
         joystickVM.stop();
         streamClientVM.disconnect();
+        if (tcpClient != null) tcpClient.disconnect();
     }
 
-    /*  ----  permisos  ----  */
     private void checkPermissions() {
         List<String> needed = new ArrayList<>();
         needed.add(Manifest.permission.CAMERA);

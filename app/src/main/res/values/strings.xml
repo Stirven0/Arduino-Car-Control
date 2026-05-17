@@ -10,4 +10,9 @@
     <string name="menu_configuracion">Configuracion</string>
     <string name="menu_control">Control</string>
 
+    <string name="mode_label">Modo de operación</string>
+    <string name="mode_control">Control (Phone 1)</string>
+    <string name="mode_receptor">Receptor (Phone 2)</string>
+    <string name="mode_control_desc">Envía comandos vía 4G al Receptor</string>
+    <string name="mode_receptor_desc">Recibe comandos y controla el Arduino por Bluetooth</string>
 </resources>

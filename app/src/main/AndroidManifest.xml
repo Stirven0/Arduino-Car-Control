@@ -52,7 +52,7 @@
 			android:foregroundServiceType="camera"/>
 
 		<service
-			android:name=".bluetooth.BluetoothConnectionServic"
+			android:name=".bluetooth.BluetoothConnectionService"
 			android:enabled="true"
 			android:exported="false"/>
 

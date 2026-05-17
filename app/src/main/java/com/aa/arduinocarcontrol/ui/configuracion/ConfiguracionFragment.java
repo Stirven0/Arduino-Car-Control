@@ -26,7 +26,7 @@ import com.aa.arduinocarcontrol.StreamClientViewModel;
 import com.aa.arduinocarcontrol.bluetooth.BluetoothConnectionService;
 import com.aa.arduinocarcontrol.bluetooth.BluetoothManager;
 import com.aa.arduinocarcontrol.databinding.FragmetConfiguracionBinding;
-import com.aa.arduinocarcontrol.streaming.StreamClient;
+import com.aa.arduinocarcontrol.network.AppPrefs;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -39,8 +39,7 @@ public class ConfiguracionFragment extends Fragment implements BluetoothConnecti
     private CameraStreamingViewModel cameraVM;
     private JoystickTcpViewModel joystickVM;
     private StreamClientViewModel streamClientVM;
-    private StreamClient streamClient = new StreamClient();
-    private boolean isReceiving = false;
+    private AppPrefs appPrefs;
 
     @Override
     public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
@@ -56,40 +55,54 @@ public class ConfiguracionFragment extends Fragment implements BluetoothConnecti
         cameraVM = act.provideCameraVM();
         btManager = new BluetoothManager(requireContext());
         streamClientVM = act.provideStreamClientVM();
-        joystickVM = act.provideJoystickVM();   // <-- nuevo
+        joystickVM = act.provideJoystickVM();
+        appPrefs = new AppPrefs(requireContext());
 
-        streamClientVM.getIsConnected().observe(getViewLifecycleOwner(), isConneted -> {
-            binding.connectButton.setText(isConneted ? "Desconectar": "Conectar");
+        setupModeSelector();
+        applyCurrentMode();
+
+        streamClientVM.getIsConnected().observe(getViewLifecycleOwner(), isConnected -> {
+            binding.connectButton.setText(isConnected ? "Desconectar" : "Conectar");
+            if (isConnected) {
+                binding.connectionStatus.setText("Stream remoto conectado");
+            } else {
+                binding.connectionStatus.setText("");
+            }
         });
+
         binding.bluetoothSwitch.setOnCheckedChangeListener((b, checked) -> {
             if (checked) btManager.enableBluetooth(); else btManager.disableBluetooth();
         });
         binding.bluetoothDevicesLabel.setOnClickListener(v -> showPairedDevices());
         binding.cameraSwitch.setOnCheckedChangeListener((b, checked) -> {
-    if (checked) {
-        cameraVM.start(8080);          // MJPEG
-        joystickVM.start();            // TCP 8081
-        updateNetworkInfo();           // muestra IPs
-    } else {
-        cameraVM.stop();
-        joystickVM.stop();
-        binding.cameraIpsLabel.setText("Ver IPs del servidor →");
-    }
-
+            if (checked) {
+                cameraVM.start(8080);
+                joystickVM.start();
+                updateNetworkInfo();
+            } else {
+                cameraVM.stop();
+                joystickVM.stop();
+                binding.cameraIpsLabel.setText("Ver IPs del servidor →");
+            }
         });
+
         binding.connectButton.setOnClickListener(v -> {
-            if(streamClientVM.getIsConnected().getValue() == null || !streamClientVM.getIsConnected().getValue()) {
-            	String ip = binding.ipEdittext.getText().toString().trim();
+            Boolean connected = streamClientVM.getIsConnected().getValue();
+            if (connected == null || !connected) {
+                String ip = binding.ipEdittext.getText().toString().trim();
                 if (ip.matches("^([01]?\\d\\d?|2[0-4]\\d|25[0-5])\\." +
                         "([01]?\\d\\d?|2[0-4]\\d|25[0-5])\\." +
                         "([01]?\\d\\d?|2[0-4]\\d|25[0-5])\\." +
                         "([01]?\\d\\d?|2[0-4]\\d|25[0-5])$")) {
+                    appPrefs.setTargetIp(ip);
                     streamClientVM.connect("http://" + ip + ":8080");
+                    act.connectTcpClient(ip);
                 } else {
                     Toast.makeText(requireContext(), "IP inválida", Toast.LENGTH_SHORT).show();
                 }
             } else {
-            	streamClientVM.disconnect();
+                streamClientVM.disconnect();
+                act.disconnectTcpClient();
             }
         });
 
@@ -97,6 +110,40 @@ public class ConfiguracionFragment extends Fragment implements BluetoothConnecti
             if (service != null) service.setConnectionListener(this);
         });
         cameraVM.isStreaming().observe(getViewLifecycleOwner(), on -> binding.cameraSwitch.setChecked(on));
+    }
+
+    private void setupModeSelector() {
+        binding.modeRadioGroup.setOnCheckedChangeListener((group, checkedId) -> {
+            String mode;
+            if (checkedId == R.id.mode_receptor) {
+                mode = AppPrefs.MODE_RECEIVER;
+                binding.modeDesc.setText(R.string.mode_receptor_desc);
+            } else {
+                mode = AppPrefs.MODE_CONTROL;
+                binding.modeDesc.setText(R.string.mode_control_desc);
+            }
+            appPrefs.setMode(mode);
+            applyCurrentMode();
+            ((MainActivity) requireActivity()).onModeChanged(mode);
+        });
+    }
+
+    private void applyCurrentMode() {
+        boolean isControl = appPrefs.isControlMode();
+        binding.modeControl.setChecked(isControl);
+        binding.modeReceptor.setChecked(!isControl);
+
+        binding.receiverSection.setVisibility(isControl ? View.GONE : View.VISIBLE);
+        binding.controlSection.setVisibility(isControl ? View.VISIBLE : View.GONE);
+
+        binding.modeDesc.setText(isControl ? R.string.mode_control_desc : R.string.mode_receptor_desc);
+
+        if (isControl) {
+            String savedIp = appPrefs.getTargetIp();
+            if (!savedIp.isEmpty()) {
+                binding.ipEdittext.setText(savedIp);
+            }
+        }
     }
 
     private void showPairedDevices() {
@@ -115,108 +162,73 @@ public class ConfiguracionFragment extends Fragment implements BluetoothConnecti
                 .show();
     }
 
-    private void toggleStreamClient() {
-        String ip = binding.ipEdittext.getText().toString().trim();
-        if (!ip.matches("^([01]?\\d\\d?|2[0-4]\\d|25[0-5])\\.([01]?\\d\\d?|2[0-4]\\d|25[0-5])\\.([01]?\\d\\d?|2[0-4]\\d|25[0-5])\\.([01]?\\d\\d?|2[0-4]\\d|25[0-5])$")) {
-            Toast.makeText(requireContext(), "IP inválida", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        if (!isReceiving) {
-            isReceiving = true;
-            streamClient.setStreamListener(new StreamClient.StreamListener() {
-                @Override public void onFrameReceived(android.graphics.Bitmap frame) { /* ignora */ }
-                @Override public void onConnectionEstablished() {
-                    if (!isAdded()) return;
-                    requireActivity().runOnUiThread(() -> {
-                        binding.connectButton.setText("Desconectar");
-                        Toast.makeText(requireContext(), "Stream conectado", Toast.LENGTH_SHORT).show();
-                    });
-                }
-                @Override public void onConnectionLost() {
-                    if (!isAdded()) return;
-                    requireActivity().runOnUiThread(() -> {
-                        binding.connectButton.setText("Conectar");
-                        Toast.makeText(requireContext(), "Stream perdido", Toast.LENGTH_SHORT).show();
-                    });
-                }
-                @Override public void onError(String e) {
-                    if (!isAdded()) return;
-                    requireActivity().runOnUiThread(() -> Toast.makeText(requireContext(), e, Toast.LENGTH_SHORT).show());
-                }
-            });
-            streamClient.startReceiving("http://" + ip + ":8080");
-            binding.connectButton.setText("Desconectar");
-        } else {
-            streamClient.release();
-            isReceiving = false;
-            binding.connectButton.setText("Conectar");
-        }
-    }
-
-    /* ----------  Bluetooth callbacks  ---------- */
-    @Override public void onConnectionSuccess(BluetoothDevice d) {
+    @Override
+    public void onConnectionSuccess(BluetoothDevice d) {
         if (!isAdded()) return;
         requireActivity().runOnUiThread(() -> Toast.makeText(requireContext(), "BT conectado", Toast.LENGTH_SHORT).show());
     }
-    @Override public void onConnectionFailed(BluetoothDevice d, String e) {
+
+    @Override
+    public void onConnectionFailed(BluetoothDevice d, String e) {
         if (!isAdded()) return;
         requireActivity().runOnUiThread(() -> Toast.makeText(requireContext(), "BT error: " + e, Toast.LENGTH_SHORT).show());
     }
-    @Override public void onConnectionLost() {
+
+    @Override
+    public void onConnectionLost() {
         if (!isAdded()) return;
         requireActivity().runOnUiThread(() -> Toast.makeText(requireContext(), "BT perdido", Toast.LENGTH_SHORT).show());
     }
-    
-    @Override public void onDataReceived(String data) { /* log si quieres */ }
-    
+
+    @Override
+    public void onDataReceived(String data) { }
+
     private List<String> getNetworkIps() {
-    List<String> list = new ArrayList<>();
-    int camPort = 8080;
-    int joyPort = 8081;
-    try {
-        list.add("🌐 Localhost: 127.0.0.1:" + camPort + " (cámara)");
-        list.add("🌐 Localhost: 127.0.0.1:" + joyPort + " (joystick)");
-        for (java.util.Enumeration<java.net.NetworkInterface> nifs =
-             java.net.NetworkInterface.getNetworkInterfaces(); nifs.hasMoreElements(); ) {
-            java.net.NetworkInterface nif = nifs.nextElement();
-            if (!nif.isUp() || nif.isLoopback()) continue;
-            for (java.util.Enumeration<java.net.InetAddress> addrs = nif.getInetAddresses(); addrs.hasMoreElements(); ) {
-                java.net.InetAddress addr = addrs.nextElement();
-                if (!(addr instanceof java.net.Inet4Address)) continue;
-                String ip = addr.getHostAddress();
-                String name = nif.getDisplayName().toLowerCase();
-                String type;
-                if (name.contains("wlan") || name.contains("wifi")) {
-                    type = "📶 WiFi";
-                } else if (name.contains("ap") || name.contains("ap0")) {
-                    type = "📡 Punto de Acceso (AP)";
-                } else if (name.contains("eth")) {
-                    type = "🔌 Ethernet";
-                } else if (ip.startsWith("192.168.") || ip.startsWith("10.") || ip.startsWith("172.")) {
-                    type = "🏠 Red Local";
-                } else {
-                    type = "🌍 Internet";
+        List<String> list = new ArrayList<>();
+        int camPort = 8080;
+        int joyPort = 8081;
+        try {
+            list.add("Localhost: 127.0.0.1:" + camPort + " (cámara)");
+            list.add("Localhost: 127.0.0.1:" + joyPort + " (joystick)");
+            for (java.util.Enumeration<java.net.NetworkInterface> nifs =
+                 java.net.NetworkInterface.getNetworkInterfaces(); nifs.hasMoreElements(); ) {
+                java.net.NetworkInterface nif = nifs.nextElement();
+                if (!nif.isUp() || nif.isLoopback()) continue;
+                for (java.util.Enumeration<java.net.InetAddress> addrs = nif.getInetAddresses(); addrs.hasMoreElements(); ) {
+                    java.net.InetAddress addr = addrs.nextElement();
+                    if (!(addr instanceof java.net.Inet4Address)) continue;
+                    String ip = addr.getHostAddress();
+                    String name = nif.getDisplayName().toLowerCase();
+                    String type;
+                    if (name.contains("wlan") || name.contains("wifi")) {
+                        type = "WiFi";
+                    } else if (name.contains("ap") || name.contains("ap0")) {
+                        type = "Punto de Acceso";
+                    } else if (name.contains("eth")) {
+                        type = "Ethernet";
+                    } else if (ip.startsWith("192.168.") || ip.startsWith("10.") || ip.startsWith("172.")) {
+                        type = "Red Local";
+                    } else {
+                        type = "Internet/4G";
+                    }
+                    list.add(type + "  " + ip + ":" + camPort + " (cámara)");
+                    list.add(type + "  " + ip + ":" + joyPort + " (joystick)");
                 }
-                list.add(type + "  " + ip + ":" + camPort + " (cámara)");
-                list.add(type + "  " + ip + ":" + joyPort + " (joystick)");
             }
+        } catch (Exception e) {
+            list.add("Error obteniendo IPs");
         }
-    } catch (Exception e) {
-        list.add("❌ Error obteniendo IPs");
+        return list;
     }
-    return list;
-}
-    
+
     private void updateNetworkInfo() {
-    List<String> ips = getNetworkIps();
-    if (ips.isEmpty()) ips.add("No se detectaron interfaces de red");
-    new AlertDialog.Builder(requireContext())
-            .setTitle("Servidores activos")
-            .setAdapter(new ArrayAdapter<>(requireContext(),
-                    android.R.layout.simple_list_item_1, ips), null)
-            .setPositiveButton("Cerrar", null)
-            .show();
-}
-
-
+        List<String> ips = getNetworkIps();
+        if (ips.isEmpty()) ips.add("No se detectaron interfaces de red");
+        new AlertDialog.Builder(requireContext())
+                .setTitle("Servidores activos")
+                .setAdapter(new ArrayAdapter<>(requireContext(),
+                        android.R.layout.simple_list_item_1, ips), null)
+                .setPositiveButton("Cerrar", null)
+                .show();
+    }
 }
